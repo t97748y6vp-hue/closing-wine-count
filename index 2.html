@@ -1,0 +1,366 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Closing Wine Count</title>
+<meta name="claude:search" content="A nightly stock count tool for wines sold by the glass. Count the storeroom first, then the standby fridge, row by row with large plus and minus buttons, then copy a ready-made message for the team chat. Deep wine-red header with tabs for each step, like a stocktake or inventory checklist.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600&family=Figtree:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#faf6f1,#17100f);--card:light-dark(#fff,#221817);--ink:light-dark(#22141a,#f3e9e4);--mute:light-dark(#7a6a6e,#a8999a);--line:light-dark(#eadfd8,#3a2b2a);--wine:#5c1630;--wine2:#7d2343;--gold:#e7c873;--warn:light-dark(#b45309,#f6b35c);--warnbg:light-dark(#fff4e0,#3a2712);--ok:light-dark(#1d6b45,#7fd3a6)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Figtree,system-ui,sans-serif;overflow-x:clip}
+button{font:inherit;color:inherit;cursor:pointer}
+button:focus-visible,input:focus-visible,a:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+header{background:var(--wine);color:#fbeff2;padding:18px 16px 0;position:sticky;top:0;z-index:5}
+.top{max-width:720px;margin:auto;display:flex;justify-content:space-between;align-items:end;gap:12px;flex-wrap:wrap}
+h1{font:600 clamp(28px,7vw,40px)/1.05 Fraunces,Georgia,serif;margin:0}
+.date{color:#e9c9d2;font-size:15px}
+nav{max-width:720px;margin:14px auto 0;display:grid;grid-template-columns:repeat(3,minmax(0,1fr))}
+nav button{background:none;border:0;border-bottom:4px solid transparent;color:#e9c9d2;padding:10px 4px 12px;font-weight:600;min-height:48px}
+nav button[aria-selected=true]{color:#fff;border-color:var(--gold)}
+nav small{display:block;font-weight:400;font-size:13px}
+main{max-width:720px;margin:auto;padding:12px 12px 120px}
+.hint{color:var(--mute);font-size:15px;margin:6px 4px 14px}
+h2{font:600 20px/1.2 Fraunces,Georgia,serif;margin:22px 4px 8px;display:flex;justify-content:space-between;align-items:baseline}
+h2 small{font:400 13px Figtree,sans-serif;color:var(--mute)}
+.list{background:var(--card);border:1px solid var(--line);border-radius:14px;overflow:hidden}
+.row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;align-items:center;padding:10px 12px;border-top:1px solid var(--line)}
+.row:first-child{border-top:0}
+.row.todo .nm b{color:var(--wine2)}
+:root[data-theme=dark] .row.todo .nm b{color:#f0a9bf}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]) .row.todo .nm b{color:#f0a9bf}}
+.nm b{display:block;font-size:17px}
+.nm span{display:block;color:var(--mute);font-size:13px;line-height:1.3}
+.fix{display:inline-flex;align-items:center;gap:5px;margin-top:6px;min-height:36px;padding:0 12px;border-radius:18px;border:1px solid var(--line);background:var(--bg);font-size:14px;font-weight:600}
+.fix svg{width:13px;height:13px;fill:currentColor}
+.fix.on{background:var(--gold);border-color:var(--gold);color:#2b1218}
+.row.fixed .step input{background:var(--bg)}
+.nm .flag{color:var(--warn);font-weight:600}
+.step{display:flex;align-items:center;gap:6px}
+.step button{width:48px;height:48px;border-radius:12px;border:1px solid var(--line);background:var(--bg);font-size:24px;line-height:1}
+.step button:active{background:var(--line)}
+.step input{width:60px;height:48px;text-align:center;font:700 22px Figtree,sans-serif;border:2px solid var(--line);border-radius:12px;background:var(--card);color:var(--ink)}
+.step input:placeholder-shown{border-style:dashed;border-color:var(--wine2)}
+.bar{position:fixed;left:0;right:0;bottom:0;background:var(--card);border-top:1px solid var(--line);padding:10px 12px calc(10px + env(safe-area-inset-bottom));z-index:5}
+.bar div{max-width:720px;margin:auto;display:flex;gap:10px;align-items:center}
+.prog{flex:1;font-size:15px;color:var(--mute)}
+.prog i{display:block;height:6px;border-radius:3px;background:var(--line);margin-top:4px;overflow:hidden}
+.prog i b{display:block;height:100%;background:var(--wine2);transition:width .2s}
+.btn{border:0;border-radius:12px;padding:12px 18px;min-height:48px;background:var(--wine);color:#fff;font-weight:700}
+.btn.alt{background:var(--bg);color:var(--ink);border:1px solid var(--line)}
+.btn.gold{background:var(--gold);color:#2b1218}
+a.btn{display:inline-flex;align-items:center;text-decoration:none}
+table{width:100%;border-collapse:collapse;background:var(--card)}
+th,td{padding:9px 10px;border-top:1px solid var(--line);text-align:right}
+th:first-child,td:first-child{text-align:left}
+th{font-size:13px;color:var(--mute);font-weight:600;border-top:0}
+td.f{color:var(--warn);font-weight:700}
+tr.sec td{background:var(--bg);font-weight:700;color:var(--mute);font-size:13px}
+.box{border-radius:14px;padding:12px 14px;margin:12px 0}
+.box.w{background:var(--warnbg);color:var(--warn)}
+.box.g{background:var(--card);border:1px solid var(--line);color:var(--ok)}
+pre{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;white-space:pre-wrap;font:15px/1.45 ui-monospace,Menlo,monospace;margin:0}
+.acts{display:flex;flex-wrap:wrap;gap:10px;margin:14px 0}
+.dlg{position:fixed;inset:0;background:#0008;display:none;place-items:center;z-index:9;padding:16px}
+.dlg.on{display:grid}
+.dlg div{background:var(--card);border-radius:16px;padding:20px;max-width:380px}
+.dlg p{margin:0 0 16px}
+.toast{position:fixed;left:50%;bottom:90px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:10px;opacity:0;pointer-events:none;transition:opacity .2s;z-index:10}
+.toast.on{opacity:1}
+.chk{display:flex;gap:10px;align-items:center;min-height:44px;margin:0 4px 8px}.chk input{width:22px;height:22px;accent-color:var(--wine2)}
+.lnk{background:none;border:0;padding:0;color:inherit;text-decoration:underline;font-weight:600;min-height:32px}
+textarea{width:100%;font:16px/1.4 Figtree,sans-serif;padding:12px;border-radius:14px;border:1px solid var(--line);background:var(--card);color:var(--ink)}
+details{margin-top:28px;color:var(--mute);font-size:15px}
+summary{cursor:pointer;min-height:44px;display:flex;align-items:center}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<header>
+  <div class="top"><h1>Closing Wine Count</h1><span class="date" id="date"></span></div>
+  <nav role="tablist">
+    <button role="tab" id="t-store" data-v="store">1 · Storeroom<small id="c-store"></small></button>
+    <button role="tab" id="t-fridge" data-v="fridge">2 · Fridge<small id="c-fridge"></small></button>
+    <button role="tab" id="t-send" data-v="send">3 · Send<small>review &amp; copy</small></button>
+  </nav>
+</header>
+<main id="main"></main>
+<div class="bar"><div id="bar"></div></div>
+<div class="dlg" id="dlg"><div><p id="dlgt"></p><div class="acts" style="margin:0"><button class="btn" id="dlgy">Yes</button><button class="btn alt" id="dlgn">Cancel</button></div></div></div>
+<div class="toast" id="toast"></div>
+<script>
+{
+// Order and names follow the WhatsApp group's message.
+// [id, name in message, full name]. Never change an id once used: saved counts use it.
+// dec:true = decimals allowed (open bottles). lk:true = the storeroom number can be Fixed (kept until next time) with the Fix button; FIXED_START / LOCK_START are the starting numbers and which start fixed. fr:true = also counted in the fridge.
+const SECTIONS=[
+ {n:'Red',items:[
+  ['bar','Pio','Pio Cesare, Barolo 2021 · Coravin'],
+  ['pot','Potensac','Château Potensac, Médoc 2019'],
+  ['pn','PN','Rene Bouvier, Bourgogne Pinot Noir 2022'],
+  ['hfr','Howard Folly','Howard’s Folly, Touriga Nacional 2017'],
+  ['cdr','CDR','Domaine La Manarine, Côtes du Rhône 2023'],
+  ['mal','Malbec','Luigi Bosca, De Sangre Malbec 2023'],
+  ['ss','Supery','St Supéry, Cabernet Sauvignon 2021 · Coravin']]},
+ {n:'White',items:[
+  ['napa','Napa','Pahlmeyer, Jayson Chardonnay 2022 · Coravin'],
+  ['hfw','Howard Folly','Howard’s Folly, Alvarinho 2025'],
+  ['mac','Macon','Comte Lafon, Mâcon-Uchizy 2024'],
+  ['leg','Chinese','Legacy Peak, Chardonnay 2023'],
+  ['con','Condrieu','Christophe Semaska, Le Lys d’Or 2023 · Coravin'],
+  ['ries','Riesling','Kühling-Gillot, Riesling “Quinterra” 2023'],
+  ['ott','Rose','Domaine Ott, By Ott 2025'],
+  ['sb','Craggy','Craggy Range, Te Muna Sauvignon Blanc 2025']]},
+ {n:'Sparkling',items:[
+  ['bs','Bilicart Rose','Billecart-Salmon, Brut Rosé'],
+  ['boll','Bollinger','Bollinger, Special Cuvée Brut NV'],
+  ['hg','Giraud','Henri Giraud, Blanc de Craie NV']]},
+ {n:'Prosecco',nohead:true,lk:true,fr:true,items:[
+  ['pros','Prosecco','Prosecco']]},
+ {n:'Fortified',dec:true,lk:true,fr:true,items:[
+  ['px','PX','Gonzalez Byass, Nectar Pedro Ximénez'],
+  ['alf','Olorosso','Gonzalez Byass, Alfonso Oloroso Seco'],
+  ['dow','Dow','Dow’s, Late Bottled Vintage 2020']]},
+ {n:'Dessert',dec:true,lk:true,fr:true,items:[
+  ['kra','Kracher','Kracher, Cuvée Auslese 375ml 2025'],
+  ['nik','TBA','Nikolaihof, Trockenbeerenauslese 375ml 2014'],
+  ['rie','Rieussec','Château Rieussec, Sauternes']]},
+ {n:'Yellow Wine',dec:true,lk:true,items:[
+  ['y10','10 yrs','Yellow wine, 10 years'],
+  ['y20','20 yrs','Yellow wine, 20 years']]}
+];
+const ALL=SECTIONS.flatMap(s=>s.items.map(i=>({id:i[0],sh:i[1],full:i[2],dec:!!s.dec,lk:!!s.lk,fr:!!s.fr,sec:s.n})));
+const locked=i=>i.lk&&!!(S.lock&&S.lock[i.id]);
+const req=w=>ALL.filter(i=>w==='store'?!locked(i):(!i.lk||i.fr));
+const LOCK_START=['px','alf','dow','kra','nik','rie','y10','y20'];
+const FIXED_START={px:1,alf:0,dow:1,kra:4,nik:2,rie:3,y10:6,y20:6};
+const KEY='glasswine-v1';
+const today=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
+const pd=s=>{const [y,m,d]=s.split('-').map(Number);return new Date(y,m-1,d)};
+const nice=s=>pd(s).toLocaleDateString('en-GB',{weekday:'short',day:'numeric',month:'short'});
+const longd=s=>pd(s).toLocaleDateString('en-GB',{day:'numeric',month:'long'});
+let S;
+const has0=v=>v!==undefined&&v!==null&&v!=='';
+try{S=JSON.parse(localStorage.getItem(KEY))}catch(e){}
+if(!S||!S.store)S={date:today(),store:{},fridge:{},last:null,view:'store'};
+if(!S.fix)S.fix={...FIXED_START};
+if((S.fixv||0)<2){S.fix.kra=4;S.fix.nik=2;S.fix.rie=3}
+if((S.fixv||0)<3){S.fix.px=1;S.fix.alf=0;S.fix.dow=1;S.fixv=3}
+if(!S.lock)S.lock=Object.fromEntries(LOCK_START.map(k=>[k,true]));
+if(has0(S.store.pros)){if(!has0(S.fix.pros))S.fix.pros=S.store.pros;delete S.store.pros}
+const inFix=(w,i)=>i.lk&&w==='store';
+const V=(w,i)=>inFix(w,i)?S.fix[i.id]:(i.lk&&!i.fr&&w==='fridge'?undefined:S[w][i.id]);
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
+const $=id=>document.getElementById(id);
+const has=v=>v!==undefined&&v!==null&&v!=='';
+const esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+const r1=n=>Math.round(n*10)/10;
+const fmt=n=>Number.isInteger(n)?String(n):n.toFixed(1);
+const tot=i=>i.lk?r1(Number(S.fix[i.id]||0)+(i.fr?Number(S.fridge[i.id]||0):0)):r1(Number(S.store[i.id]||0)+Number(S.fridge[i.id]||0));
+const lastv=(w,id)=>S.last&&S.last[w]?S.last[w][id]:undefined;
+const lastTot=id=>{const a=lastv('store',id),b=lastv('fridge',id);return has(a)||has(b)?r1(Number(a||0)+Number(b||0)):undefined};
+const done=i=>i.lk?has(S.fix[i.id])&&(!i.fr||has(S.fridge[i.id])):has(S.store[i.id])&&has(S.fridge[i.id]);
+
+function toast(t){const e=$('toast');e.textContent=t;e.classList.add('on');clearTimeout(toast.h);toast.h=setTimeout(()=>e.classList.remove('on'),1600)}
+function ask(t,fn){$('dlgt').textContent=t;$('dlg').classList.add('on');$('dlgy').onclick=()=>{$('dlg').classList.remove('on');fn()};}
+$('dlgn').onclick=()=>$('dlg').classList.remove('on');
+
+function flag(where,i){
+  if(inFix(where,i)&&locked(i))return '';
+  const v=V(where,i),L=lastv(where,i.id);
+  if(!has(v)||!has(L))return '';
+  if(where==='store'&&v>L)return 'up from '+fmt(L)+' — delivery?';
+  if(Math.abs(v-L)>=5)return 'big change from '+fmt(L);
+  return '';
+}
+function counted(where,list){return list.filter(i=>has(V(where,i))).length}
+
+function sub(w,i){if(inFix(w,i)&&locked(i))return '<span>kept until you unfix it</span>';const f=flag(w,i),L=lastv(w,i.id);return f?'<span class="flag">⚠ '+f+'</span>':has(L)?'<span>last: '+fmt(L)+'</span>':''}
+function secCount(w,s){const its=ALL.filter(i=>i.sec===s.n),f=w==='store'?its.filter(locked).length:0;return counted(w,its)+'/'+its.length+(f?' · '+f+' fixed':'')}
+
+function renderCount(where){
+  const tip=where==='store'?'Count bottles in the storeroom. Dashed box = not counted yet; tap − once to enter 0.':'Now the standby bottles in the wine fridge.';
+  let h='<p class="hint">'+tip+(S.last?' Last count ('+nice(S.last.date)+') is shown under each wine.':'')+'</p>';
+  let fx=false;
+  for(const s of SECTIONS){
+    if(s.lk&&where==='fridge'&&!s.fr)continue;
+    if(s.lk&&where==='store'&&!fx){fx=true;h+='<p class="hint" style="margin-top:28px"><b>Slow movers below.</b> Tap <b>Fix</b> on a wine to keep its storeroom number until next time — it won’t need counting and won’t clear when you Finish. Tap <b>Fixed</b> to count it nightly again.</p>'}
+    const its=ALL.filter(i=>i.sec===s.n);
+    h+='<h2>'+s.n+'<small>'+secCount(where,s)+'</small></h2><div class="list">';
+    for(const i of its){
+      const v=V(where,i);
+      const fb=inFix(where,i)?'<button class="fix'+(locked(i)?' on':'')+'" data-fx="'+i.id+'" aria-pressed="'+locked(i)+'">'+(locked(i)?'<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 7V5a4 4 0 0 1 8 0v2h1v8H3V7zm2 0h4V5a2 2 0 0 0-4 0z"/></svg>Fixed':'Fix')+'</button>':'';
+      h+='<div class="row'+(has(v)?'':' todo')+(inFix(where,i)&&locked(i)?' fixed':'')+'" id="r-'+i.id+'"><div class="nm"><b>'+esc(i.sh)+'</b><span>'+esc(i.full)+'</span>'+sub(where,i)+fb+'</div>'+
+        '<div class="step"><button data-d="-1" data-i="'+i.id+'" aria-label="minus '+esc(i.sh)+'">−</button>'+
+        '<input inputmode="'+(i.dec?'decimal':'numeric')+'" placeholder="–" aria-label="'+esc(i.sh)+' count" data-i="'+i.id+'" value="'+(has(v)?fmt(v):'')+'">'+
+        '<button data-d="1" data-i="'+i.id+'" aria-label="plus '+esc(i.sh)+'">+</button></div></div>';
+    }
+    h+='</div>';
+  }
+  return h;
+}
+
+const shown=s=>ALL.filter(i=>i.sec===s.n);
+function msg(){
+  const L=['By the glass '+longd(S.date)+(S.upd?' (Updated)':''),''];
+  for(const s of SECTIONS){
+    if(!s.nohead)L.push(s.n);
+    for(const i of shown(s))L.push(i.sh+' x '+(done(i)||has(V('store',i))||has(V('fridge',i))?fmt(tot(i)):'?'));
+    L.push('');
+  }
+  return L.join('\n').trim();
+}
+
+// ---- yesterday's message: parse + compare ----
+const nz=s=>s.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/[^a-z0-9]/g,'');
+const ALIAS={pio:'bar',barolo:'bar',piocesare:'bar',pinotnoir:'pn',supery:'ss',stsupery:'ss',ss:'ss',chinese:'leg',legacy:'leg',legacypeak:'leg',craggy:'sb',sb:'sb',sauvignonblanc:'sb',rose:'ott',ott:'ott',domaineott:'ott',
+ bilicartrose:'bs',billecartrose:'bs',billecart:'bs',bilicart:'bs',bs:'bs',bollinger:'boll',boll:'boll',giraud:'hg',henrigiraud:'hg',hg:'hg',prosecco:'pros',
+ px:'px',oloroso:'alf',olorosso:'alf',alfonso:'alf',dow:'dow',dows:'dow',lbv:'dow',kracher:'kra',tba:'nik',nikolaihof:'nik',rieussec:'rie',riehssec:'rie',riessec:'rie',
+ '10yrs':'y10','10yr':'y10','10years':'y10','20yrs':'y20','20yr':'y20','20years':'y20',macon:'mac',condrieu:'con',con:'con',riesling:'ries',napa:'napa',cdr:'cdr',malbec:'mal',potensac:'pot',poten:'pot',pn:'pn',hf:'hf',howardfolly:'hf',howardsfolly:'hf'};
+const SECN={red:'Red',reds:'Red',white:'White',whites:'White',sparkling:'Sparkling',champagne:'Sparkling',fortified:'Fortified',dessert:'Dessert',yellowwine:'Yellow Wine',yellow:'Yellow Wine'};
+function parseMsg(txt){
+  let sec='',label='',t={},miss=[];
+  for(const raw of txt.split(/\r?\n/)){
+    const l=raw.replace(/[*_~]/g,'').replace(/^\[[^\]]*\]\s*[^:]*:\s*/,'').trim();
+    if(!l)continue;
+    const d=l.match(/by the glass\s*(.*)$/i);
+    if(d){label=d[1].replace(/\(.*?\)/g,'').trim()||'pasted list';continue}
+    const m=l.match(/^(.+?)\s*(?:x|×|:|=|-)?\s*(\d+(?:[.,]\d+)?)(?:\s*\+\s*(\d+(?:[.,]\d+)?))?\s*$/i);
+    if(!m){const s=SECN[nz(l)];if(s)sec=s;else if(l.length<25)miss.push(l);continue}
+    let k=ALIAS[nz(m[1])];
+    if(!k){const it=ALL.find(i=>nz(i.sh)===nz(m[1]));k=it&&it.id}
+    if(k==='hf')k=sec==='White'?'hfw':sec==='Red'?'hfr':(t.hfr===undefined?'hfr':'hfw');
+    if(!k){miss.push(l);continue}
+    t[k]=r1(parseFloat(m[2].replace(',','.'))+(m[3]?parseFloat(m[3].replace(',','.')):0));
+  }
+  return {label:label||'pasted list',src:'paste',t,miss};
+}
+const nowTot=i=>done(i)||has(V('store',i))||has(V('fridge',i))?tot(i):undefined;
+function change(i){
+  const P=S.prev;if(!P)return null;
+  const y=P.t[i.id],n=nowTot(i);
+  if(!has(y)||!has(n))return {y};
+  const d=r1(n-y);
+  return {y,d,f:d>0?'up':d<=-5?'drop':''};
+}
+const sgn=d=>d>0?'+'+fmt(d):d<0?'−'+fmt(-d):'0';
+function renderCompare(){
+  const P=S.prev;let h='<h2>Compare with yesterday</h2>';
+  if(!P||S.pasting){
+    h+='<p class="hint">Paste yesterday’s message from the group — yours or a colleague’s. Hold on the message in WhatsApp, tap Copy, then paste here.</p>'+
+      '<textarea id="paste" rows="7" placeholder="By the glass 13 December&#10;&#10;Red&#10;Pio x 10&#10;Potensac x 11&#10;…"></textarea>'+
+      '<div class="acts"><button class="btn" id="usepaste">Compare</button>'+(P?'<button class="btn alt" id="cancelpaste">Cancel</button>':'')+'</div>';
+    return h;
+  }
+  const ups=[],drops=[],nomatch=ALL.filter(i=>!has(P.t[i.id]));
+  for(const i of ALL){const c=change(i);if(!c||!c.f)continue;(c.f==='up'?ups:drops).push(esc(i.sh)+(i.sh==='Howard Folly'?(i.sec==='Red'?' (red)':' (white)'):'')+' '+fmt(c.y)+' → '+fmt(nowTot(i))+' ('+sgn(c.d)+')')}
+  h+='<p class="hint">Comparing with <b>'+esc(P.label)+'</b> '+(P.src==='app'?'(saved when Finish was tapped)':'(pasted)')+'. <button class="lnk" id="repaste">Paste a different one</button></p>';
+  if(ups.length)h+='<div class="box w"><b>Went up — delivery, or a miscount?</b><br>'+ups.join('<br>')+'</div>';
+  if(drops.length)h+='<div class="box w"><b>Big drop (5 or more) — really sold that many?</b><br>'+drops.join('<br>')+'</div>';
+  if(!ups.length&&!drops.length)h+='<div class="box g"><b>No odd changes.</b> Everything is the same or down a little since yesterday.</div>';
+  if(nomatch.length&&nomatch.length<ALL.length)h+='<p class="hint">Not in yesterday’s list: '+nomatch.map(i=>esc(i.sh)).join(', ')+'.</p>';
+  if(P.miss&&P.miss.length)h+='<p class="hint">Couldn’t read these lines: '+P.miss.map(esc).join(', ')+'.</p>';
+  return h;
+}
+
+function renderSend(){
+  const miss=ALL.filter(i=>!done(i));
+  const flags=[];
+  for(const i of ALL)for(const w of ['store','fridge']){const f=flag(w,i);if(f)flags.push(i.sh+' ('+(w==='store'?'storeroom':'fridge')+'): '+f)}
+  let h='';
+  h+=miss.length?'<div class="box w"><b>'+miss.length+' not counted yet:</b> '+miss.map(i=>'<a href="#" data-go="'+i.id+'" data-w="'+(has(V('store',i))?'fridge':'store')+'" style="color:inherit">'+esc(i.sh)+(i.sec==='White'&&i.sh==='Howard Folly'?' (white)':i.sh==='Howard Folly'?' (red)':'')+'</a>').join(', ')+'</div>'
+    :'<div class="box g"><b>Everything counted.</b> Check any flags, then copy.</div>';
+  if(flags.length)h+='<div class="box w"><b>Double-check:</b><br>'+flags.map(esc).join('<br>')+'</div>';
+  h+=renderCompare();
+  const lc=!!S.prev;
+  h+='<h2>Tonight</h2><div class="list scroll"><table><thead><tr><th>Wine</th><th>Store</th><th>Fridge</th><th>Total</th>'+(lc?'<th>Ytd</th><th>±</th>':'')+'</tr></thead><tbody>';
+  for(const s of SECTIONS){
+    h+='<tr class="sec"><td colspan="'+(lc?6:4)+'">'+s.n+'</td></tr>';
+    for(const i of shown(s)){
+      const a=V('store',i),b=V('fridge',i),c=change(i)||{};
+      h+='<tr><td>'+esc(i.sh)+'</td><td class="'+(flag('store',i)?'f':'')+'">'+(has(a)?fmt(a):'–')+'</td><td class="'+(flag('fridge',i)?'f':'')+'">'+(has(b)?fmt(b):'–')+'</td><td><b>'+(has(a)||has(b)?fmt(tot(i)):'–')+'</b></td>'+(lc?'<td>'+(has(c.y)?fmt(c.y):'')+'</td><td class="'+(c.f?'f':'')+'">'+(has(c.d)?sgn(c.d):'')+'</td>':'')+'</tr>';
+    }
+  }
+  h+='</tbody></table></div>';
+  h+='<h2>Message for the group</h2><label class="chk"><input type="checkbox" id="upd"'+(S.upd?' checked':'')+'> Add “(Updated)” to the title</label><pre id="msg">'+esc(msg())+'</pre>';
+  h+='<div class="acts"><button class="btn gold" id="copy">Copy message</button><a class="btn" id="wa" href="https://wa.me/?text='+encodeURIComponent(msg())+'" target="_blank" rel="noopener">Open WhatsApp</a></div>';
+  h+='<p class="hint">Once it’s sent, tap <b>Finish</b> below. Tonight’s numbers become “yesterday” for tomorrow’s comparison, and the sheet clears.</p>';
+  h+='<details><summary>How it works</summary><p>The group message shows the <b>total</b> for each wine (storeroom + fridge). A storeroom number that went <b>up</b> since last count is flagged (a delivery, or a miscount), and so is any wine that moved by 5 or more bottles. Prosecco, fortified, dessert and yellow wine have a Fix button: a fixed storeroom number carries over every night until you change or unfix it. Fortified and dessert wines also have a fridge count each night (open bottles, decimals like 0.7), which is added to the storeroom number. Paste yesterday’s group message under Compare to see what went up or down: an increase is flagged (delivery or miscount), and so is a drop of 5 or more. Counts are saved on this phone as you go.</p></details>';
+  return h;
+}
+
+function render(){
+  const v=S.view;
+  $('date').textContent=nice(S.date);
+  for(const b of document.querySelectorAll('nav button'))b.setAttribute('aria-selected',b.dataset.v===v);
+  for(const w of ['store','fridge'])$('c-'+w).textContent=counted(w,req(w))+'/'+req(w).length+' counted';
+  $('main').innerHTML=v==='send'?renderSend():renderCount(v);
+  renderBar();
+}
+function renderBar(){
+  const v=S.view;
+  if(v==='send'){$('bar').innerHTML='<span class="prog">'+ALL.filter(done).length+'/'+ALL.length+' wines done</span><button class="btn alt" id="clear">Clear</button><button class="btn" id="fin">Finish</button>';return}
+  const RQ=req(v),n=counted(v,RQ),pct=Math.round(n/RQ.length*100);
+  $('bar').innerHTML='<span class="prog">'+n+' of '+RQ.length+' counted<i><b style="width:'+pct+'%"></b></i></span>'+
+    (n<RQ.length?'<button class="btn alt" id="next-todo">Next empty</button>':'')+
+    '<button class="btn" id="next">'+(v==='store'?'Fridge →':'Review →')+'</button>';
+}
+function clearUnfixed(){for(const i of ALL)if(i.lk&&!locked(i))delete S.fix[i.id]}
+function setView(v){S.view=v;save();render();scrollTo(0,0)}
+function setVal(id,val){
+  const w=S.view,i=ALL.find(x=>x.id===id);
+  const T=inFix(w,i)?S.fix:S[w];
+  if(val===''||val===null||isNaN(val)){delete T[id]}else{T[id]=Math.max(0,Math.min(999,i.dec?r1(val):Math.round(val)))}
+  save();
+  const row=$('r-'+id);
+  row.querySelector('input').value=has(T[id])?fmt(T[id]):'';
+  row.classList.toggle('todo',!has(T[id]));
+  row.querySelectorAll('.nm span:not(:nth-child(2))').forEach(e=>e.remove());
+  row.querySelector('.nm b').nextElementSibling.insertAdjacentHTML('afterend',sub(w,i));
+  $('c-'+w).textContent=counted(w,req(w))+'/'+req(w).length+' counted';
+  row.parentElement.previousElementSibling.querySelector('small').textContent=secCount(w,SECTIONS.find(s=>s.n===i.sec));
+  renderBar();
+}
+function goTo(id){const r=$('r-'+id);if(!r)return;r.scrollIntoView({block:'center',behavior:matchMedia('(prefers-reduced-motion:reduce)').matches?'auto':'smooth'});r.querySelector('input').focus({preventScroll:true})}
+function refreshMsg(){$('msg').textContent=msg();$('wa').href='https://wa.me/?text='+encodeURIComponent(msg())}
+
+document.querySelector('nav').addEventListener('click',e=>{const b=e.target.closest('button');if(b)setView(b.dataset.v)});
+$('main').addEventListener('click',e=>{
+  const b=e.target.closest('button[data-d]');
+  if(b){const id=b.dataset.i,cur=V(S.view,ALL.find(x=>x.id===id));setVal(id,has(cur)?cur+Number(b.dataset.d):(b.dataset.d==='1'?1:0));return}
+  const fx=e.target.closest('[data-fx]');
+  if(fx){const id=fx.dataset.fx,i=ALL.find(x=>x.id===id),on=!locked(i);
+    if(on&&!has(S.fix[id])){toast('Enter the number first, then tap Fix');goTo(id);return}
+    S.lock[id]=on;save();const y=scrollY;render();scrollTo(0,y);toast(on?i.sh+' fixed at '+fmt(S.fix[id])+' until you unfix it':i.sh+' will be counted every night');return}
+  const g=e.target.closest('[data-go]');
+  if(g){e.preventDefault();setView(g.dataset.w);setTimeout(()=>goTo(g.dataset.go),50);return}
+  if(e.target.id==='usepaste'){const P=parseMsg($('paste').value);if(!Object.keys(P.t).length){toast('No wines found — paste the whole message');return}S.prev=P;S.pasting=false;save();render();toast(Object.keys(P.t).length+' wines read');return}
+  if(e.target.id==='repaste'){S.pasting=true;render();setTimeout(()=>$('paste').focus(),30);return}
+  if(e.target.id==='cancelpaste'){S.pasting=false;render();return}
+  if(e.target.id==='copy'){
+    navigator.clipboard.writeText(msg()).then(()=>toast('Copied — paste it in the group'),()=>{const r=document.createRange();r.selectNodeContents($('msg'));const s=getSelection();s.removeAllRanges();s.addRange(r);toast('Selected — tap Copy')});
+  }
+});
+$('main').addEventListener('change',e=>{
+  if(e.target.id==='upd'){S.upd=e.target.checked;save();refreshMsg();return}
+  if(e.target.matches('input[data-i]')){const t=e.target.value.replace(',','.').replace(/[^0-9.]/g,'');setVal(e.target.dataset.i,t===''?'':parseFloat(t))}
+});
+$('main').addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.matches('input[data-i]')){e.target.blur();const n=req(S.view).find(i=>!has(V(S.view,i)));if(n)setTimeout(()=>goTo(n.id),30)}});
+$('main').addEventListener('focusin',e=>{if(e.target.matches('input[data-i]'))e.target.select()});
+$('bar').addEventListener('click',e=>{
+  const id=e.target.id;
+  if(id==='next')setView(S.view==='store'?'fridge':'send');
+  if(id==='next-todo'){const n=req(S.view).find(i=>!has(V(S.view,i)));if(n)goTo(n.id)}
+  if(id==='fin')ask('Save tonight’s count as “last count” and start a fresh sheet?',()=>{S.prev={label:longd(S.date),src:'app',t:Object.fromEntries(ALL.filter(i=>has(nowTot(i))).map(i=>[i.id,nowTot(i)])),miss:[]};S.pasting=false;S.last={date:S.date,store:{...S.store,...Object.fromEntries(ALL.filter(i=>i.lk&&has(S.fix[i.id])).map(i=>[i.id,S.fix[i.id]]))},fridge:S.fridge};clearUnfixed();S.store={};S.fridge={};S.upd=false;S.date=today();setView('store');toast('Saved. See you tomorrow.')});
+  if(id==='clear')ask('Clear all of tonight’s numbers? Fixed numbers and last count are kept.',()=>{clearUnfixed();S.store={};S.fridge={};S.upd=false;S.date=today();setView('store')});
+});
+if(S.date!==today()&&!Object.keys(S.store).length&&!Object.keys(S.fridge).length)S.date=today();
+render();
+}
+
+</script>
+</body>
+</html>
